@@ -1,0 +1,64 @@
+import type { NormalizedEntry, PromptLogEntry } from "./types.js";
+
+/**
+ * Approximate tokenizer: words and punctuation as separate tokens.
+ * Provider tokenizers differ, so treat counts as estimates unless the log
+ * carries inputTokens, in which case tokens are scaled to match.
+ */
+export function tokenize(text: string): string[] {
+  return text.match(/[A-Za-z0-9_]+|[^\sA-Za-z0-9_]/g) ?? [];
+}
+
+export function normalizeEntry(entry: PromptLogEntry, lineNo = 0): NormalizedEntry {
+  const where = lineNo > 0 ? `line ${lineNo}: ` : "";
+  if (!entry || typeof entry !== "object") throw new Error(`${where}entry is not an object`);
+  if (typeof entry.route !== "string" || !entry.route) throw new Error(`${where}missing "route"`);
+  if (typeof entry.model !== "string" || !entry.model) throw new Error(`${where}missing "model"`);
+  const timestampMs =
+    typeof entry.timestamp === "number" ? entry.timestamp : Date.parse(String(entry.timestamp));
+  if (!Number.isFinite(timestampMs)) throw new Error(`${where}invalid "timestamp"`);
+
+  const segments =
+    entry.segments && entry.segments.length > 0
+      ? entry.segments
+      : entry.prompt !== undefined
+        ? [{ role: "prompt", text: entry.prompt }]
+        : null;
+  if (!segments) throw new Error(`${where}entry needs "prompt" or "segments"`);
+
+  const tokens: string[] = [];
+  const segmentBoundaries: NormalizedEntry["segmentBoundaries"] = [];
+  for (const seg of segments) {
+    if (typeof seg.text !== "string") throw new Error(`${where}segment "${seg.role}" has no text`);
+    const start = tokens.length;
+    tokens.push(...tokenize(seg.text));
+    segmentBoundaries.push({ role: String(seg.role ?? "segment"), startToken: start, endToken: tokens.length });
+  }
+  if (tokens.length === 0) throw new Error(`${where}prompt is empty`);
+  return { timestampMs, route: entry.route, model: entry.model, tokens, segmentBoundaries };
+}
+
+export interface IngestResult {
+  entries: NormalizedEntry[];
+  errors: { line: number; message: string }[];
+}
+
+/** Parse JSONL prompt logs. Bad lines are collected, not fatal, unless strict. */
+export function parseJsonl(text: string, opts: { strict?: boolean } = {}): IngestResult {
+  const entries: NormalizedEntry[] = [];
+  const errors: IngestResult["errors"] = [];
+  const lines = text.split(/\r?\n/);
+  lines.forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line) return;
+    try {
+      entries.push(normalizeEntry(JSON.parse(line) as PromptLogEntry, i + 1));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (opts.strict) throw new Error(message);
+      errors.push({ line: i + 1, message });
+    }
+  });
+  entries.sort((a, b) => a.timestampMs - b.timestampMs);
+  return { entries, errors };
+}
