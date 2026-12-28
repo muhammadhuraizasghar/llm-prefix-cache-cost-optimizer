@@ -1,0 +1,121 @@
+# llm-prefix-cache-cost-optimizer
+
+Analyze LLM prompt logs for shared prefixes and simulate prefix-cache hit
+rates and cost savings before restructuring prompts.
+
+Most LLM apps pay full price for the same system prompt, tool schemas, and
+few-shot examples on every call. Provider prefix caching can cut that cost
+sharply, but only when the shared block sits at the very start of the prompt
+and stays byte-stable. This tool replays your prompt log against a model of
+that cache so you can see, per route, what caching would save and which
+prompts are structured in a way that can never hit.
+
+## Demo
+
+```bash
+npm install
+npm run demo
+```
+
+```
+LLM Prefix-Cache Cost Report
+============================
+Requests:            600
+Input tokens:        286,600
+Cached tokens:       127,424 (44.5% hit rate)
+Cost without cache:  $0.8598
+Cost with cache:     $0.5158
+Savings in window:   $0.3440 (40.0%)
+Projected monthly:   $99.3374 saved
+
+Per route:
+  route                 req    hit%    savings
+  support-chat           200   90.2%  $0.3440
+  rag-answer             200    0.0%  $0.0000
+  classify               200    0.0%  $0.0000
+
+Recommendations:
+  - [move-shared-prefix-first] A shared "system" block of ~380 tokens appears
+    in 200 requests but never at the start of the prompt...
+```
+
+The synthetic demo log has three shapes: a support chat with a stable
+system+tools prefix (90.2% hit rate), a RAG route that puts variable
+retrieved context before shared instructions (0%, the classic mistake), and
+short classification prompts below the cache minimum.
+
+## Analyze your own log
+
+One JSON object per line:
+
+```json
+{"timestamp":"2026-12-28T10:00:00Z","route":"support-chat","model":"example-large","segments":[{"role":"system","text":"..."},{"role":"user","text":"..."}]}
+```
+
+A flat `"prompt"` string works too. Then:
+
+```bash
+npm run build
+node dist/cli.js analyze prompts.jsonl
+node dist/cli.js analyze prompts.jsonl --min-prefix 1024 --ttl-seconds 3600 \
+  --input-price 3 --cached-price 0.3 --json
+```
+
+Options mirror provider knobs: minimum credited prefix, credit block size,
+cache TTL, LRU capacity, and per-million-token prices for uncached vs
+cached input.
+
+## How it works
+
+- **Ingestion** (`src/ingest.ts`): JSONL parsing with per-line error
+  collection, segment-aware normalization, approximate tokenization.
+- **Prefix trie** (`src/trie.ts`): every prompt inserted token by token;
+  a node shared by N requests at depth D is exactly what a prefix cache
+  can reuse. Reports the deepest shared prefixes.
+- **Simulation** (`src/simulate.ts`): chronological replay with
+  longest-prefix match, block-aligned credit, minimum prefix, TTL expiry,
+  and LRU eviction. Misses are classified cold / expired / evicted /
+  below-minimum so you know which knob matters.
+- **Recommendations** (`src/recommend.ts`): shared blocks buried behind
+  variable content, prefixes below the cache minimum, TTL and capacity
+  pressure, and low-hit-rate routes.
+- **Benchmark** (`src/benchmark.ts`): seeded synthetic log, deterministic
+  across runs (`npm run benchmark`, 3,000 requests).
+
+## Library use
+
+```ts
+import { parseJsonl, analyze } from "llm-prefix-cache-cost-optimizer";
+
+const { entries } = parseJsonl(logText);
+const { result, shared, recommendations } = analyze(entries, {
+  minPrefixTokens: 1024,
+  ttlMs: 3600_000,
+});
+console.log(result.hitRate, result.projectedMonthlySavingsUsd);
+```
+
+## Tests and Docker
+
+```bash
+npm test          # Vitest suite: ingest, trie, simulation, recommendations
+npm run typecheck
+docker build -t prefix-cache-optimizer . && docker run prefix-cache-optimizer demo
+```
+
+## Limitations
+
+Token counts are estimates from a word/punctuation tokenizer, not a
+provider BPE tokenizer, so absolute costs are approximate while hit rates
+and route comparisons hold up. The cache model (block credit, TTL, LRU by
+entry) approximates provider behavior; exact eviction policies are not
+public. Treat projected monthly savings as a planning number, then verify
+against provider usage reports after restructuring.
+
+## License
+
+PolyForm Noncommercial License 1.0.0. Free for local, personal, research,
+educational, and other noncommercial use. Commercial use requires prior
+written permission. See [LICENSE](LICENSE).
+
+Required Notice: Copyright (c) 2026 Muhammad Huraiz Asghar
