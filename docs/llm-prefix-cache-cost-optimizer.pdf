@@ -1,0 +1,97 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+3 0 obj
+<< /Length 2409 >>
+stream
+BT /F2 20 Tf 0.1 g 56 770 Td (llm-prefix-cache-cost-optimizer) Tj ET
+BT /F1 11 Tf 0.25 g 56 726 Td (Analyze LLM prompt logs for shared prefixes and simulate prefix-cache hit) Tj ET
+BT /F1 11 Tf 0.25 g 56 708 Td (rates and cost savings before restructuring prompts.) Tj ET
+BT /F2 14 Tf 0.1 g 56 673 Td (The problem) Tj ET
+BT /F1 11 Tf 0.25 g 56 652 Td (LLM applications resend the same system prompt, tool schemas, and few-shot) Tj ET
+BT /F1 11 Tf 0.25 g 56 634 Td (examples on every call and pay full input price each time. Provider prefix) Tj ET
+BT /F1 11 Tf 0.25 g 56 616 Td (caching discounts that repeated prefix, but only when the shared block sits) Tj ET
+BT /F1 11 Tf 0.25 g 56 598 Td (at the very start of the prompt and stays byte-stable. A RAG route that puts) Tj ET
+BT /F1 11 Tf 0.25 g 56 580 Td (variable retrieved context before shared instructions looks identical in) Tj ET
+BT /F1 11 Tf 0.25 g 56 562 Td (content and still never hits the cache. Teams usually discover this from a) Tj ET
+BT /F1 11 Tf 0.25 g 56 544 Td (surprising bill, not from their own logs.) Tj ET
+BT /F2 14 Tf 0.1 g 56 509 Td (What it does) Tj ET
+BT /F1 11 Tf 0.25 g 56 488 Td (- Ingests JSONL prompt logs, flat prompts or ordered role segments, with) Tj ET
+BT /F1 11 Tf 0.25 g 56 470 Td (  per-line error collection instead of failing the whole file.) Tj ET
+BT /F1 11 Tf 0.25 g 56 452 Td (- Builds a prefix trie over prompt tokens and reports the deepest prefixes) Tj ET
+BT /F1 11 Tf 0.25 g 56 434 Td (  shared across requests.) Tj ET
+BT /F1 11 Tf 0.25 g 56 416 Td (- Replays the log chronologically against a prefix-cache model: longest) Tj ET
+BT /F1 11 Tf 0.25 g 56 398 Td (  prefix match, block-aligned credit, minimum prefix length, TTL expiry,) Tj ET
+BT /F1 11 Tf 0.25 g 56 380 Td (  and LRU eviction, with misses classified cold, expired, evicted, or) Tj ET
+BT /F1 11 Tf 0.25 g 56 362 Td (  below the minimum.) Tj ET
+BT /F1 11 Tf 0.25 g 56 344 Td (- Prices uncached vs cached input per model and reports hit rate, savings) Tj ET
+BT /F1 11 Tf 0.25 g 56 326 Td (  in the log window, and projected monthly savings, overall and per route.) Tj ET
+BT /F1 11 Tf 0.25 g 56 308 Td (- Recommends restructuring: shared blocks buried behind variable content,) Tj ET
+BT /F1 11 Tf 0.25 g 56 290 Td (  prefixes below the cache minimum, TTL and capacity pressure, and) Tj ET
+BT /F1 11 Tf 0.25 g 56 272 Td (  low-hit-rate routes.) Tj ET
+endstream
+endobj
+4 0 obj
+<< /Type /Page /Parent 7 /MediaBox [0 0 612 792] /Contents 3 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
+endobj
+5 0 obj
+<< /Length 2572 >>
+stream
+BT /F2 14 Tf 0.1 g 56 770 Td (Measured results \(synthetic benchmark, seed 42\)) Tj ET
+BT /F1 11 Tf 0.25 g 56 732 Td (Demo log, 600 requests across three route shapes:) Tj ET
+BT /F1 11 Tf 0.25 g 56 714 Td (- support-chat, stable system and tools prefix: 90.2% hit rate.) Tj ET
+BT /F1 11 Tf 0.25 g 56 696 Td (- rag-answer, variable context before shared instructions: 0.0% hit rate,) Tj ET
+BT /F1 11 Tf 0.25 g 56 678 Td (  flagged by the move-shared-prefix-first recommendation.) Tj ET
+BT /F1 11 Tf 0.25 g 56 660 Td (- classify, short prompts below the 256-token minimum: 0.0% hit rate.) Tj ET
+BT /F1 11 Tf 0.25 g 56 642 Td (- Overall: 44.5% of input tokens cached, 40.0% cost saved in the window,) Tj ET
+BT /F1 11 Tf 0.25 g 56 624 Td (  about $99 per month projected at demo traffic and default prices) Tj ET
+BT /F1 11 Tf 0.25 g 56 606 Td (  \($3.00 per 1M uncached input tokens, $0.30 cached\).) Tj ET
+BT /F1 11 Tf 0.25 g 56 588 Td (- Benchmark log, 3,000 requests: 44.7% hit rate, 40.2% cost saved.) Tj ET
+BT /F2 14 Tf 0.1 g 56 553 Td (Quality) Tj ET
+BT /F1 11 Tf 0.25 g 56 532 Td (TypeScript on Node 20+, strict types, library API plus CLI \(analyze, demo,) Tj ET
+BT /F1 11 Tf 0.25 g 56 514 Td (benchmark\) with text and JSON reports. Vitest suite of 10 tests covering) Tj ET
+BT /F1 11 Tf 0.25 g 56 496 Td (ingestion, the trie, block credit, minimum prefix, TTL expiry, LRU) Tj ET
+BT /F1 11 Tf 0.25 g 56 478 Td (eviction, per-model pricing, recommendations, and seed determinism.) Tj ET
+BT /F1 11 Tf 0.25 g 56 460 Td (CI workflow and Dockerfile included.) Tj ET
+BT /F2 14 Tf 0.1 g 56 425 Td (Limitations) Tj ET
+BT /F1 11 Tf 0.25 g 56 404 Td (Token counts come from an approximate tokenizer, not a provider BPE) Tj ET
+BT /F1 11 Tf 0.25 g 56 386 Td (tokenizer, so absolute costs are estimates while hit rates and route) Tj ET
+BT /F1 11 Tf 0.25 g 56 368 Td (comparisons hold up. Provider eviction policies are not public; the model) Tj ET
+BT /F1 11 Tf 0.25 g 56 350 Td (here is a planning approximation to verify against usage reports.) Tj ET
+BT /F2 14 Tf 0.1 g 56 315 Td (Repository) Tj ET
+BT /F1 11 Tf 0.25 g 56 294 Td (github.com/muhammadhuraizasghar/llm-prefix-cache-cost-optimizer) Tj ET
+BT /F1 11 Tf 0.25 g 56 259 Td (License: PolyForm Noncommercial 1.0.0. Free for local, personal, research,) Tj ET
+BT /F1 11 Tf 0.25 g 56 241 Td (educational, and other noncommercial use; commercial use requires prior) Tj ET
+BT /F1 11 Tf 0.25 g 56 223 Td (written permission.) Tj ET
+BT /F1 11 Tf 0.25 g 56 205 Td (Required Notice: Copyright \(c\) 2026 Muhammad Huraiz Asghar) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 7 /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
+endobj
+7 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>
+endobj
+8 0 obj
+<< /Type /Catalog /Pages 7 0 R >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000009 00000 n 
+0000000079 00000 n 
+0000000154 00000 n 
+0000002615 00000 n 
+0000002747 00000 n 
+0000005371 00000 n 
+0000005503 00000 n 
+0000005566 00000 n 
+trailer
+<< /Size 9 /Root 8 0 R >>
+startxref
+5615
+%%EOF
