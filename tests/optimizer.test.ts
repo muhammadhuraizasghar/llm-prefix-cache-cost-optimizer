@@ -85,6 +85,22 @@ describe("simulate", () => {
     expect(result.cachedTokens).toBe(0);
   });
 
+  it("rejects cache settings that would corrupt the result", () => {
+    const entries = [entry(0, "a b c"), entry(1000, "a b d")];
+    // A zero block size used to divide the credited prefix into NaN, which
+    // then poisoned cachedTokens and every cost figure in the report.
+    expect(() => simulate(entries, { ...cfg, blockSizeTokens: 0 })).toThrow(/blockSizeTokens/);
+    expect(() => simulate(entries, { ...cfg, minPrefixTokens: 0 })).toThrow(/minPrefixTokens/);
+    expect(() => simulate(entries, { ...cfg, maxEntries: 0 })).toThrow(/maxEntries/);
+    expect(() => simulate(entries, { ...cfg, ttlMs: -1 })).toThrow(/ttlMs/);
+    expect(() =>
+      simulate(entries, { ...cfg, defaultPricing: { inputPerMillion: -3, cachedPerMillion: 0.3 } }),
+    ).toThrow(/defaultPricing\.inputPerMillion/);
+    expect(() =>
+      simulate(entries, { ...cfg, pricing: { m: { inputPerMillion: 3, cachedPerMillion: Number.NaN } } }),
+    ).toThrow(/pricing\["m"\]\.cachedPerMillion/);
+  });
+
   it("prices per model and reports per route", () => {
     const shared = repeat("s", 100);
     const result = simulate(

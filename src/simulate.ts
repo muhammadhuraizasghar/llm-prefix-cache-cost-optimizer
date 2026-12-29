@@ -15,8 +15,40 @@ interface CachedPrefix {
  * This mirrors how Anthropic/OpenAI-style prompt caching behaves closely
  * enough to decide whether restructuring prompts is worth it.
  */
+/**
+ * Reject cache settings that would silently corrupt the result instead of
+ * modelling anything real: a zero block size divides the credited prefix
+ * into NaN, a zero capacity evicts every entry it just inserted, and
+ * negative prices report savings for spending more. The CLI passes user
+ * numbers straight through, so validation belongs here, where library
+ * callers get it too.
+ */
+function validateConfig(cfg: CacheConfig): void {
+  const positiveInt = (name: string, value: number) => {
+    if (!Number.isInteger(value) || value < 1) {
+      throw new Error(`${name} must be a positive integer, got ${value}`);
+    }
+  };
+  positiveInt("minPrefixTokens", cfg.minPrefixTokens);
+  positiveInt("blockSizeTokens", cfg.blockSizeTokens);
+  positiveInt("maxEntries", cfg.maxEntries);
+  if (!Number.isFinite(cfg.ttlMs) || cfg.ttlMs < 0) {
+    throw new Error(`ttlMs must be a finite number >= 0, got ${cfg.ttlMs}`);
+  }
+  const pricing = (name: string, p: CacheConfig["defaultPricing"]) => {
+    for (const [field, value] of Object.entries(p)) {
+      if (!Number.isFinite(value) || value < 0) {
+        throw new Error(`${name}.${field} must be a finite number >= 0, got ${value}`);
+      }
+    }
+  };
+  pricing("defaultPricing", cfg.defaultPricing);
+  for (const [model, p] of Object.entries(cfg.pricing)) pricing(`pricing["${model}"]`, p);
+}
+
 export function simulate(entries: NormalizedEntry[], config: Partial<CacheConfig> = {}): SimulationResult {
   const cfg: CacheConfig = { ...DEFAULT_CONFIG, ...config };
+  validateConfig(cfg);
   const sorted = [...entries].sort((a, b) => a.timestampMs - b.timestampMs);
 
   // Live cache: trie for matching plus entry list for TTL/LRU bookkeeping.
