@@ -23,24 +23,27 @@ export function recommend(
   >();
   // How often each exact head segment occurs: a shared block behind a head
   // that itself repeats is fine (system -> tools), behind a variable head
-  // (retrieved context -> instructions) it can never match.
+  // (retrieved context -> instructions) it can never match. Segment identity
+  // uses the full token text: truncating the key would treat long retrieved
+  // contexts that differ only in their tail as the same repeating head and
+  // hide the buried-prefix recommendation.
   const headCounts = new Map<string, number>();
   for (const entry of entries) {
     const head = entry.segmentBoundaries[0];
     if (head) {
-      const key = entry.tokens.slice(head.startToken, head.endToken).join(" ").slice(0, 200);
+      const key = entry.tokens.slice(head.startToken, head.endToken).join(" ");
       headCounts.set(key, (headCounts.get(key) ?? 0) + 1);
     }
   }
   for (const entry of entries) {
     const head = entry.segmentBoundaries[0];
     const headKey = head
-      ? entry.tokens.slice(head.startToken, head.endToken).join(" ").slice(0, 200)
+      ? entry.tokens.slice(head.startToken, head.endToken).join(" ")
       : "";
     const headRepeats = (headCounts.get(headKey) ?? 0) >= 3;
     entry.segmentBoundaries.forEach((seg, idx) => {
       const text = entry.tokens.slice(seg.startToken, seg.endToken).join(" ");
-      const key = `${seg.role}\u0000${text.slice(0, 200)}`;
+      const key = `${seg.role}\u0000${text}`;
       const cur =
         segmentText.get(key) ??
         { count: 0, tokens: seg.endToken - seg.startToken, firstAtHead: 0, buriedBehindVariable: 0 };
