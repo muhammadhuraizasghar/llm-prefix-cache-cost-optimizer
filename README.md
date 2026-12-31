@@ -63,7 +63,11 @@ node dist/cli.js analyze prompts.jsonl --min-prefix 1024 --ttl-seconds 3600 \
 
 Options mirror provider knobs: minimum credited prefix, credit block size,
 cache TTL, LRU capacity, and per-million-token prices for uncached vs
-cached input.
+cached input. Add `--strict` to fail on the first malformed log line
+instead of skipping it with a warning, which is the safer default while
+wiring up a log exporter. See
+[docs/tuning-cache-settings.md](docs/tuning-cache-settings.md) for a
+one-knob-at-a-time sweep workflow.
 
 ## How it works
 
@@ -102,6 +106,31 @@ npm test          # Vitest suite: ingest, trie, simulation, recommendations
 npm run typecheck
 docker build -t prefix-cache-optimizer . && docker run prefix-cache-optimizer demo
 ```
+
+## Troubleshooting
+
+- **0.0% hit rate on a route that shares a system prompt.** Check the
+  recommendation list and the miss line. `cold` misses with a
+  `move-shared-prefix-first` recommendation mean the shared block sits
+  behind per-request content such as retrieved context; move static
+  content to the start of the prompt. `examples/buried-prefix-log.jsonl`
+  reproduces this shape.
+- **Shared prefixes exist but nothing is credited.** The longest shared
+  prefix is probably below `--min-prefix` (256 by default), or credit is
+  being rounded down by `--block-size`. Lower both for small example logs;
+  on real traffic, consolidate shared instructions into one stable block
+  above your provider's minimum.
+- **Hit rate collapses when requests are spaced out.** Entries expire
+  after `--ttl-seconds` (300 by default). Compare same-route request gaps
+  in your log against the TTL before restructuring prompts.
+- **Warnings about skipped lines, or `no valid entries in log`.** Each log
+  line must be one JSON object with `timestamp`, `route`, `model`, and
+  either `prompt` or `segments`. Re-run with `--strict` to stop at the
+  first bad line with its line number.
+- **A settings error such as `blockSizeTokens must be a positive
+  integer`.** Cache settings are validated up front; a zero block size,
+  negative TTL, or negative price exits non-zero instead of reporting
+  corrupted savings.
 
 ## Limitations
 
