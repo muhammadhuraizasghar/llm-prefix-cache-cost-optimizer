@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { parseJsonl } from "./ingest.js";
 import { analyze } from "./index.js";
 import { syntheticLog } from "./benchmark.js";
@@ -21,17 +22,25 @@ function usage(): string {
     "  --input-price <usd>     USD per 1M uncached input tokens (default 3)",
     "  --cached-price <usd>    USD per 1M cached input tokens (default 0.3)",
     "  --json                  print JSON instead of text",
+    "  --strict                fail on malformed log lines instead of skipping them",
     "",
     "Log format: one JSON object per line with timestamp, route, model, and",
     "either prompt (string) or segments ([{role, text}, ...]).",
   ].join("\n");
 }
 
-function parseArgs(argv: string[]): { command: string; file?: string; config: Partial<CacheConfig>; json: boolean } {
+export function parseArgs(argv: string[]): {
+  command: string;
+  file?: string;
+  config: Partial<CacheConfig>;
+  json: boolean;
+  strict: boolean;
+} {
   const [command, ...rest] = argv;
   const config: Partial<CacheConfig> = {};
   let file: string | undefined;
   let json = false;
+  let strict = false;
   let inputPrice: number | undefined;
   let cachedPrice: number | undefined;
   for (let i = 0; i < rest.length; i++) {
@@ -49,8 +58,10 @@ function parseArgs(argv: string[]): { command: string; file?: string; config: Pa
       case "--input-price": inputPrice = next(); break;
       case "--cached-price": cachedPrice = next(); break;
       case "--json": json = true; break;
+      case "--strict": strict = true; break;
       default:
         if (arg.startsWith("--")) throw new Error(`unknown option ${arg}`);
+        if (file) throw new Error(`unexpected argument ${arg} (log file already set to ${file})`);
         file = arg;
     }
   }
@@ -60,11 +71,11 @@ function parseArgs(argv: string[]): { command: string; file?: string; config: Pa
       cachedPerMillion: cachedPrice ?? 0.3,
     };
   }
-  return { command: command ?? "help", file, config, json };
+  return { command: command ?? "help", file, config, json, strict };
 }
 
 function main(): void {
-  const { command, file, config, json } = parseArgs(process.argv.slice(2));
+  const { command, file, config, json, strict } = parseArgs(process.argv.slice(2));
   if (command === "help" || command === "--help") {
     console.log(usage());
     return;
@@ -74,7 +85,7 @@ function main(): void {
     entries = syntheticLog(42, command === "benchmark" ? 1000 : 200);
   } else if (command === "analyze") {
     if (!file) throw new Error("analyze needs a log file\n\n" + usage());
-    const parsed = parseJsonl(readFileSync(file, "utf8"));
+    const parsed = parseJsonl(readFileSync(file, "utf8"), { strict });
     for (const e of parsed.errors) console.error(`warning: skipped line ${e.line}: ${e.message}`);
     if (parsed.entries.length === 0) throw new Error("no valid entries in log");
     entries = parsed.entries;
@@ -89,8 +100,12 @@ function main(): void {
   }
 }
 
+// Run only when invoked as the CLI entry point, so tests can import
+// parseArgs without executing a command.
+const invokedDirectly =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 try {
-  main();
+  if (invokedDirectly) main();
 } catch (err) {
   console.error(err instanceof Error ? err.message : String(err));
   process.exit(1);

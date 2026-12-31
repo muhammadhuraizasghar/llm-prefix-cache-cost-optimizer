@@ -55,7 +55,7 @@ export function parseJsonl(text: string, opts: { strict?: boolean } = {}): Inges
       entries.push(normalizeEntry(JSON.parse(line) as PromptLogEntry, i + 1));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      if (opts.strict) throw new Error(message);
+      if (opts.strict) throw new Error(message.startsWith(`line ${i + 1}:`) ? message : `line ${i + 1}: ${message}`);
       errors.push({ line: i + 1, message });
     }
   });
