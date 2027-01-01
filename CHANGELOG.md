@@ -12,6 +12,17 @@
 - Add text-report test coverage, including empty simulations.
 - Add `docs/tuning-cache-settings.md`, a one-knob-at-a-time sweep guide,
   and a README troubleshooting section.
+- Fix exact-repeat prompts filling the simulated cache with duplicate
+  entries and evicting distinct prefixes; a repeat now refreshes the
+  existing entry's TTL and LRU position.
+- Count a match that credits zero tokens (block size larger than the
+  match) as a below-minimum miss instead of a silent hit.
+- Reject non-string `prompt` and non-array `segments` values with errors
+  naming the field, instead of iterating a string segment by character.
+- Make the approximate tokenizer Unicode-aware so accented and CJK
+  prompts are not split into per-character tokens.
+- Reject a log-file argument after `demo` or `benchmark`; it was stored
+  and silently ignored while synthetic data ran.
 
 ## 0.1.0 - 2026-12-28
 

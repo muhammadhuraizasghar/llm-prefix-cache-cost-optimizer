@@ -73,13 +73,20 @@ one-knob-at-a-time sweep workflow.
 
 - **Ingestion** (`src/ingest.ts`): JSONL parsing with per-line error
   collection, segment-aware normalization, approximate tokenization.
+  The tokenizer is Unicode-aware, so accented and CJK text stays in word
+  tokens instead of splitting per character. Malformed shapes (a numeric
+  `prompt`, a string `segments`) are reported per line naming the field.
 - **Prefix trie** (`src/trie.ts`): every prompt inserted token by token;
   a node shared by N requests at depth D is exactly what a prefix cache
   can reuse. Reports the deepest shared prefixes.
 - **Simulation** (`src/simulate.ts`): chronological replay with
   longest-prefix match, block-aligned credit, minimum prefix, TTL expiry,
-  and LRU eviction. Misses are classified cold / expired / evicted /
-  below-minimum so you know which knob matters.
+  and LRU eviction. An exact repeat of a cached prompt refreshes that
+  entry instead of taking another slot, matching how a provider cache
+  holds each distinct prefix once. Misses are classified cold / expired /
+  evicted / below-minimum so you know which knob matters; a match that
+  credits zero because the block size exceeds it counts as below-minimum,
+  not as a hit.
 - **Recommendations** (`src/recommend.ts`): shared blocks buried behind
   variable content, prefixes below the cache minimum, TTL and capacity
   pressure, and low-hit-rate routes.
