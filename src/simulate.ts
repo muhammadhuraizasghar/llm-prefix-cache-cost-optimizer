@@ -122,9 +122,22 @@ export function simulate(entries: NormalizedEntry[], config: Partial<CacheConfig
     stats.hitRate = stats.inputTokens ? stats.cachedTokens / stats.inputTokens : 0;
     routeMap.set(key, stats);
 
-    // Insert/refresh this prompt's prefix, evicting LRU beyond capacity.
-    cache.push({ tokens: entry.tokens, lastUsedMs: entry.timestampMs, route: entry.route });
-    trie.insert(entry.tokens);
+    // Insert this prompt's prefix, evicting LRU beyond capacity. An exact
+    // repeat of a cached prompt refreshes that entry's TTL/LRU position
+    // instead of adding a duplicate: duplicates used to fill the cache
+    // with copies of one hot prompt and evict other distinct prefixes,
+    // even though a provider cache holds each distinct prefix once.
+    const existing = cache.find(
+      (c) =>
+        c.tokens.length === entry.tokens.length &&
+        c.tokens.every((token, i) => token === entry.tokens[i]),
+    );
+    if (existing) {
+      existing.lastUsedMs = entry.timestampMs;
+    } else {
+      cache.push({ tokens: entry.tokens, lastUsedMs: entry.timestampMs, route: entry.route });
+      trie.insert(entry.tokens);
+    }
     if (cache.length > cfg.maxEntries) {
       cache.sort((a, b) => a.lastUsedMs - b.lastUsedMs);
       const evictCount = cache.length - cfg.maxEntries;
