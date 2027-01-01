@@ -18,6 +18,16 @@ export function normalizeEntry(entry: PromptLogEntry, lineNo = 0): NormalizedEnt
     typeof entry.timestamp === "number" ? entry.timestamp : Date.parse(String(entry.timestamp));
   if (!Number.isFinite(timestampMs)) throw new Error(`${where}invalid "timestamp"`);
 
+  // Validate shapes before use: a string "segments" value used to be
+  // iterated character by character and reported as a segment with no
+  // text, and a numeric prompt failed the same confusing way. Log
+  // exporters drift; the error should name the field that drifted.
+  if (entry.segments !== undefined && !Array.isArray(entry.segments)) {
+    throw new Error(`${where}"segments" must be an array of {role, text}`);
+  }
+  if (entry.prompt !== undefined && typeof entry.prompt !== "string") {
+    throw new Error(`${where}"prompt" must be a string`);
+  }
   const segments =
     entry.segments && entry.segments.length > 0
       ? entry.segments
@@ -29,7 +39,9 @@ export function normalizeEntry(entry: PromptLogEntry, lineNo = 0): NormalizedEnt
   const tokens: string[] = [];
   const segmentBoundaries: NormalizedEntry["segmentBoundaries"] = [];
   for (const seg of segments) {
-    if (typeof seg.text !== "string") throw new Error(`${where}segment "${seg.role}" has no text`);
+    if (!seg || typeof seg !== "object" || typeof seg.text !== "string") {
+      throw new Error(`${where}segment "${(seg as { role?: unknown })?.role}" has no text`);
+    }
     const start = tokens.length;
     tokens.push(...tokenize(seg.text));
     segmentBoundaries.push({ role: String(seg.role ?? "segment"), startToken: start, endToken: tokens.length });
