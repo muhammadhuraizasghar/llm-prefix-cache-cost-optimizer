@@ -80,6 +80,12 @@ export function simulate(entries: NormalizedEntry[], config: Partial<CacheConfig
     if (match >= cfg.minPrefixTokens) {
       credited = Math.floor(match / cfg.blockSizeTokens) * cfg.blockSizeTokens;
       credited = Math.min(credited, entry.tokens.length);
+    }
+    // A match above the minimum can still credit zero when the block
+    // size is larger than the match itself (min 256, block 512, match
+    // 300). That is a miss the report must count, not a silent hit.
+    if (credited > 0) {
+      // credited hit: no miss to classify
     } else if (match > 0) {
       misses.belowMinPrefix += 1;
     } else if (expiredCount > 0) {

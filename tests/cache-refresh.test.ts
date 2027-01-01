@@ -38,4 +38,15 @@ describe("cache entry refresh", () => {
     expect(result.misses.expired).toBe(0);
     expect(result.cachedTokens).toBe(2 * 256);
   });
+
+  it("counts a zero-credit block alignment as a below-minimum miss", () => {
+    const a = prompt("a");
+    const result = simulate([entry(a, 0), entry(a, 1_000)], {
+      minPrefixTokens: 256,
+      blockSizeTokens: 512,
+    });
+    expect(result.cachedTokens).toBe(0);
+    expect(result.misses.belowMinPrefix).toBe(1);
+    expect(result.misses.cold).toBe(1);
+  });
 });
