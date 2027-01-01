@@ -6,7 +6,11 @@ import type { NormalizedEntry, PromptLogEntry } from "./types.js";
  * carries inputTokens, in which case tokens are scaled to match.
  */
 export function tokenize(text: string): string[] {
-  return text.match(/[A-Za-z0-9_]+|[^\sA-Za-z0-9_]/g) ?? [];
+  // Unicode letters and numbers stay inside a word token. The previous
+  // ASCII-only class split "café" into "caf" + "é" and every CJK
+  // character into its own token, inflating estimates for non-English
+  // prompts and breaking shared-prefix matching across scripts.
+  return text.match(/[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) ?? [];
 }
 
 export function normalizeEntry(entry: PromptLogEntry, lineNo = 0): NormalizedEntry {

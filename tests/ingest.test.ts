@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeEntry, parseJsonl } from "../src/ingest.js";
+import { normalizeEntry, parseJsonl, tokenize } from "../src/ingest.js";
 import type { PromptLogEntry } from "../src/types.js";
 
 const base = { timestamp: 0, route: "r", model: "m" };
@@ -34,5 +34,19 @@ describe("ingest shape validation", () => {
     expect(errors.map((e) => e.line)).toEqual([2, 3]);
     expect(errors[0].message).toContain('"prompt" must be a string');
     expect(errors[1].message).toContain('"segments" must be an array');
+  });
+});
+
+describe("tokenize", () => {
+  it("keeps accented words as single tokens", () => {
+    expect(tokenize("café naïve résumé")).toEqual(["café", "naïve", "résumé"]);
+  });
+
+  it("keeps CJK runs together instead of one token per character", () => {
+    expect(tokenize("東京 test")).toEqual(["東京", "test"]);
+  });
+
+  it("still separates punctuation and keeps identifiers intact", () => {
+    expect(tokenize("user_id=42, ok?")).toEqual(["user_id", "=", "42", ",", "ok", "?"]);
   });
 });
