@@ -65,6 +65,14 @@ export function parseArgs(argv: string[]): {
         file = arg;
     }
   }
+  // Only analyze takes a log file. A positional after demo/benchmark
+  // used to be stored and silently ignored, so "demo prompts.jsonl"
+  // looked like it analyzed the file while running synthetic data.
+  if (file && command !== "analyze") {
+    throw new Error(
+      `unexpected argument ${file} (${command ?? "help"} takes no log file; use analyze)`,
+    );
+  }
   if (inputPrice !== undefined || cachedPrice !== undefined) {
     config.defaultPricing = {
       inputPerMillion: inputPrice ?? 3.0,

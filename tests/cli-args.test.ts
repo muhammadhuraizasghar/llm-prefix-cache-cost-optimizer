@@ -41,6 +41,17 @@ describe("cli parseArgs", () => {
     expect(parseJsonl(log).errors).toHaveLength(1);
   });
 
+  it("rejects a log file after demo or benchmark instead of ignoring it", () => {
+    expect(() => parseArgs(["demo", "prompts.jsonl"])).toThrow(
+      /unexpected argument prompts\.jsonl \(demo takes no log file/,
+    );
+    expect(() => parseArgs(["benchmark", "prompts.jsonl"])).toThrow(
+      /benchmark takes no log file/,
+    );
+    expect(parseArgs(["demo"]).file).toBeUndefined();
+    expect(parseArgs(["benchmark", "--json"]).json).toBe(true);
+  });
+
   it("rejects unknown options and non-numeric option values", () => {
     expect(() => parseArgs(["analyze", "a.jsonl", "--bogus"])).toThrow(/unknown option --bogus/);
     expect(() => parseArgs(["analyze", "a.jsonl", "--min-prefix", "lots"])).toThrow(
