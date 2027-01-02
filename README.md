@@ -83,10 +83,12 @@ one-knob-at-a-time sweep workflow.
   longest-prefix match, block-aligned credit, minimum prefix, TTL expiry,
   and LRU eviction. An exact repeat of a cached prompt refreshes that
   entry instead of taking another slot, matching how a provider cache
-  holds each distinct prefix once. Misses are classified cold / expired /
-  evicted / below-minimum so you know which knob matters; a match that
-  credits zero because the block size exceeds it counts as below-minimum,
-  not as a hit.
+  holds each distinct prefix once, and any credited hit refreshes the
+  matched entry's TTL and LRU position. Misses are classified cold /
+  expired / evicted / below-minimum so you know which knob matters; a
+  miss counts as expired only when the expired entry shared a creditable
+  prefix with the request, and a match that credits zero because the
+  block size exceeds it counts as below-minimum, not as a hit.
 - **Recommendations** (`src/recommend.ts`): shared blocks buried behind
   variable content, prefixes below the cache minimum, TTL and capacity
   pressure, and low-hit-rate routes.

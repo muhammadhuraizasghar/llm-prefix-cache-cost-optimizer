@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Fix partial prefix hits not refreshing the matched entry: a hot shared
+  system prompt expired on its insertion schedule even when every
+  request hit it with a different tail. Credited hits now refresh TTL
+  and LRU position.
+- Fix expired-miss classification blaming TTL for cold prompts when an
+  unrelated entry happened to expire in the same step; a miss counts as
+  expired only when the expired entry shared a creditable prefix.
+- Keep Unicode combining marks inside their word in the approximate
+  tokenizer, so decomposed accents no longer split into stray tokens.
+- Reject empty numeric CLI option values; `--ttl-seconds ""` was read
+  as zero instead of failing.
 - Fix buried-prefix detection treating long segments that differ only in
   their tail as identical, which hid the `move-shared-prefix-first`
   recommendation for RAG-style prompts.
