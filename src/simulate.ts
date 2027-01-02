@@ -70,10 +70,24 @@ export function simulate(entries: NormalizedEntry[], config: Partial<CacheConfig
 
   for (const entry of sorted) {
     // Expire stale entries.
-    const beforeExpiry = cache.length;
+    const expired = cache.filter((c) => entry.timestampMs - c.lastUsedMs > cfg.ttlMs);
     cache = cache.filter((c) => entry.timestampMs - c.lastUsedMs <= cfg.ttlMs);
-    const expiredCount = beforeExpiry - cache.length;
-    if (expiredCount > 0) rebuild();
+    if (expired.length > 0) rebuild();
+    // An expiry only explains this request's miss if the expired entry
+    // actually shared a creditable prefix with it. Counting any expiry
+    // in the same step blamed TTL for cold prompts on unrelated routes
+    // and inflated the ttl-too-short recommendation.
+    const expiredSharedPrefix = expired.some((c) => {
+      let common = 0;
+      while (
+        common < cfg.minPrefixTokens &&
+        common < c.tokens.length &&
+        c.tokens[common] === entry.tokens[common]
+      ) {
+        common += 1;
+      }
+      return common >= cfg.minPrefixTokens;
+    });
 
     const match = trie.longestMatch(entry.tokens);
     let credited = 0;
@@ -103,7 +117,7 @@ export function simulate(entries: NormalizedEntry[], config: Partial<CacheConfig
       }
     } else if (match > 0) {
       misses.belowMinPrefix += 1;
-    } else if (expiredCount > 0) {
+    } else if (expiredSharedPrefix) {
       misses.expired += 1;
     } else {
       misses.cold += 1;
