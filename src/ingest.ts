@@ -10,7 +10,10 @@ export function tokenize(text: string): string[] {
   // ASCII-only class split "café" into "caf" + "é" and every CJK
   // character into its own token, inflating estimates for non-English
   // prompts and breaking shared-prefix matching across scripts.
-  return text.match(/[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) ?? [];
+  // Combining marks (\p{M}) belong to the preceding letter: without
+  // them, decomposed "cafe\u0301" split into "cafe" plus a stray accent
+  // token, so the same word in NFC and NFD form never shared a prefix.
+  return text.match(/[\p{L}\p{M}\p{N}_]+|[^\s\p{L}\p{M}\p{N}_]/gu) ?? [];
 }
 
 export function normalizeEntry(entry: PromptLogEntry, lineNo = 0): NormalizedEntry {
