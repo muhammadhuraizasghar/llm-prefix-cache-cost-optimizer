@@ -85,7 +85,22 @@ export function simulate(entries: NormalizedEntry[], config: Partial<CacheConfig
     // size is larger than the match itself (min 256, block 512, match
     // 300). That is a miss the report must count, not a silent hit.
     if (credited > 0) {
-      // credited hit: no miss to classify
+      // A credited hit is a use of the matched prefix, so it refreshes
+      // that entry's TTL and LRU position like a provider cache would.
+      // Only exact repeats refreshed before, so a hot shared system
+      // prompt expired on schedule despite being hit by every request
+      // whose tail differed.
+      for (const c of cache) {
+        let common = 0;
+        while (
+          common < credited &&
+          common < c.tokens.length &&
+          c.tokens[common] === entry.tokens[common]
+        ) {
+          common += 1;
+        }
+        if (common >= credited) c.lastUsedMs = entry.timestampMs;
+      }
     } else if (match > 0) {
       misses.belowMinPrefix += 1;
     } else if (expiredCount > 0) {
