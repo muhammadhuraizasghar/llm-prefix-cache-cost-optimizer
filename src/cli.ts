@@ -46,7 +46,14 @@ export function parseArgs(argv: string[]): {
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i];
     const next = () => {
-      const v = Number(rest[++i]);
+      const raw = rest[++i];
+      // Number("") is 0, so an empty value from a shell variable that
+      // expanded to nothing silently set --ttl-seconds to 0 instead of
+      // failing. Treat missing and blank values as the error they are.
+      if (raw === undefined || raw.trim() === "") {
+        throw new Error(`${arg} needs a number`);
+      }
+      const v = Number(raw);
       if (!Number.isFinite(v)) throw new Error(`${arg} needs a number`);
       return v;
     };

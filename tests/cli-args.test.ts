@@ -59,3 +59,14 @@ describe("cli parseArgs", () => {
     );
   });
 });
+
+describe("cli numeric option values", () => {
+  it("rejects an empty value instead of reading it as zero", () => {
+    expect(() => parseArgs(["analyze", "a.jsonl", "--ttl-seconds", ""])).toThrow(
+      /--ttl-seconds needs a number/,
+    );
+    expect(() => parseArgs(["analyze", "a.jsonl", "--min-prefix", "  "])).toThrow(
+      /--min-prefix needs a number/,
+    );
+  });
+});
